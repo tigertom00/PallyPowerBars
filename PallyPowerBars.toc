@@ -1,0 +1,13 @@
+## Interface: 16001, 11601
+## Title: PallyPowerBars
+## Notes: Titan Panel / LibDataBroker plugin for PallyPower: left-click buffs like the Auto Greater Blessing key, the menu hides PallyPower's bars
+## Author: tigertom00
+## Version: 1.0.0
+## Dependencies: PallyPower
+## SavedVariables: PallyPowerBarsDB
+
+libs\LibStub.lua
+libs\CallbackHandler-1.0.lua
+libs\LibDataBroker-1.1.lua
+
+PallyPowerBars.lua

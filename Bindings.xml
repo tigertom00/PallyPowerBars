@@ -1,0 +1,3 @@
+<Bindings>
+	<Binding name="CLICK PallyPowerBarsTarget:LeftButton" category="PallyPowerBars"/>
+</Bindings>
