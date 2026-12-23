@@ -12,4 +12,13 @@ Hidden bars stay hidden after a reload, and PallyPower's Auto Buff keys keep wor
 
 While the mouse is on the plugin, a button of this addon lies over it so that a click can cast. So you can't drag this plugin around Titan Panel, and its right-click shows this menu, not Titan's own.
 
+## Installation
+
+- **With [WowUp](https://wowup.io):** choose **Get Addons**, then **Install from URL**, and paste `https://github.com/tigertom00/PallyPowerBars`. WowUp then keeps it up to date.
+- **By hand:** download the zip of the [latest release](https://github.com/tigertom00/PallyPowerBars/releases/latest) and unpack it in `World of Warcraft/_forever_/Interface/AddOns/`.
+
+Install [PallyPower](https://www.curseforge.com/wow/addons/pallypower) as well.
+
+Restart the game if it's running, as it only finds new addons when it starts. Then add it in Titan: right-click the bar → **Plugins** → **PallyPowerBars**.
+
 MIT License.
