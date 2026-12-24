@@ -29,7 +29,7 @@ end
 ---------------------------------------------------------------------------
 -- The text: "PP (blessings/paladins)". The first is the fewest different
 -- blessings anyone in the group has (you too); the second how many paladins
--- there are, as each can give one.
+-- there are, as each can give one. Green once everyone has a blessing from you.
 ---------------------------------------------------------------------------
 local kinds -- blessing name -> its kind, so a normal and a Greater one count once
 
@@ -82,7 +82,7 @@ local function UpdateText()
         broker.text = "PP"
         return
     end
-    local lowest, paladins = nil, 0
+    local lowest, paladins, allMine = nil, 0, true
     for _, unit in ipairs(GroupUnits()) do
         if UnitExists(unit) and UnitIsConnected(unit) then
             if select(2, UnitClass(unit)) == "PALADIN" then paladins = paladins + 1 end
@@ -90,10 +90,12 @@ local function UpdateText()
             if not UnitIsDeadOrGhost(unit) and UnitIsVisible(unit) then
                 local count = Blessings(unit, names)
                 if not lowest or count < lowest then lowest = count end
+                if allMine and Blessings(unit, names, "HELPFUL|PLAYER") == 0 then allMine = false end
             end
         end
     end
-    broker.text = ("PP (%d/%d)"):format(lowest or 0, paladins)
+    local text = ("PP (%d/%d)"):format(lowest or 0, paladins)
+    broker.text = lowest and allMine and "|cff00ff00" .. text .. "|r" or text
 end
 
 local queued
@@ -253,7 +255,7 @@ end
 
 local function FillTooltip(tt)
     tt:AddLine("PallyPower")
-    tt:AddLine("PP (blessings/paladins): the fewest blessings anyone in the group has, and how many paladins can give one", 0.8, 0.8, 0.8, true)
+    tt:AddLine("PP (blessings/paladins): the fewest blessings anyone in the group has, and how many paladins can give one. Green: everyone has one from you", 0.8, 0.8, 0.8, true)
     tt:AddLine("Left-click: buff the next player (Greater Blessings)", 1, 1, 1)
     tt:AddLine("Shift-left-click: bless your target, also outside a group", 1, 1, 1)
     tt:AddLine("Right-click: menu", 1, 1, 1)

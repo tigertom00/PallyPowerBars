@@ -2,7 +2,7 @@
 ## Title: PallyPowerBars
 ## Notes: Titan Panel / LibDataBroker plugin for PallyPower: left-click buffs like the Auto Greater Blessing key, the menu hides PallyPower's bars
 ## Author: tigertom00
-## Version: 1.1.0
+## Version: 1.2.0
 ## Dependencies: PallyPower
 ## SavedVariables: PallyPowerBarsDB
 
