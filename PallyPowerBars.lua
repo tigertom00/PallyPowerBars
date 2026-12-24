@@ -2,9 +2,12 @@
 --  PallyPowerBars: a Titan Panel / LibDataBroker plugin for PallyPower.
 --
 --  Left-click buffs, like the Auto Greater Blessing key. Shift-left-click, or
---  the "Bless target" key, blesses your target (the key: who's under the mouse first), also a player outside your group,
---  with the blessing assigned to their class. Right-click opens a menu that hides
---  PallyPower's bars; the key bindings keep working.
+--  the "Bless target" key, blesses your target (the key: who's under the mouse
+--  first), also a player outside your group, with the blessing assigned to their
+--  class, or another useful one if they have that from another paladin. In combat
+--  the key always casts the same blessing, as the game doesn't let addons choose
+--  one then. Right-click opens a menu that hides PallyPower's bars; the key
+--  bindings keep working.
 --
 --  A plugin's own click can't cast, so a secure button sits over the plugin
 --  while the mouse is on it. Before each left-click it asks PallyPower whom to
@@ -42,12 +45,13 @@ local function Kinds()
     return kinds
 end
 
--- Different blessings on a unit, or nil if they can't be read
-local function Blessings(unit, names)
+-- Different blessings on a unit: how many, and a table of their kinds.
+-- filter: "HELPFUL|PLAYER" for only your own
+local function Blessings(unit, names, filter)
     local seen, count = {}, 0
     for i = 1, 40 do
         -- Some auras are secret in instances: reading one fails, so skip it
-        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, filter or "HELPFUL")
         if not ok then
             aura = nil
         elseif not aura then
@@ -58,7 +62,7 @@ local function Blessings(unit, names)
             seen[kind], count = true, count + 1
         end
     end
-    return count
+    return count, seen
 end
 
 local function GroupUnits()
@@ -141,6 +145,41 @@ local function ChooseUnit(mouseover)
     return mouseover and Friendly("mouseover") and "mouseover" or "target"
 end
 
+-- What to give instead when another paladin already gave the assigned blessing,
+-- the best first. Only Kings, Might and Wisdom, and only what the class can use.
+local WISDOM, MIGHT, KINGS = 1, 2, 3
+local USEFUL = {
+    WARRIOR = { KINGS, MIGHT },
+    ROGUE = { KINGS, MIGHT },
+    HUNTER = { KINGS, WISDOM },
+    PALADIN = { KINGS, MIGHT, WISDOM },
+    SHAMAN = { KINGS, MIGHT, WISDOM },
+    DRUID = { KINGS, MIGHT, WISDOM },
+    PRIEST = { KINGS, WISDOM },
+    MAGE = { KINGS, WISDOM },
+    WARLOCK = { KINGS, WISDOM },
+}
+
+-- PallyPower doesn't check this for players of level 60
+local function Known(blessing)
+    local isKnown = PPAPI and PPAPI.IsSpellKnown or IsSpellKnown
+    for _, rank in pairs(PallyPower.NormalBuffs[blessing] or {}) do
+        if isKnown(rank[2]) then return true end
+    end
+    return false
+end
+
+-- The kinds of blessings a unit has from other paladins. Your own don't count:
+-- a paladin can give each player one, so another would replace it.
+local function FromOthers(unit)
+    local names = Kinds()
+    if not names then return {} end
+    local _, all = Blessings(unit, names)
+    local _, mine = Blessings(unit, names, "HELPFUL|PLAYER")
+    for kind in pairs(mine) do all[kind] = nil end
+    return all
+end
+
 local function TargetSpell(unit)
     if not (PallyPower and PallyPower.GetSpellID and PallyPower.CanBuffBlessing) then return end
     if not UnitExists(unit) then
@@ -159,12 +198,37 @@ local function TargetSpell(unit)
         Print(("no blessing assigned to %s: set one in PallyPower's assignments"):format(className or "that class"))
         return
     end
-    local spell = PallyPower:CanBuffBlessing(normal, greater or 0, unit)
-    if not spell or spell == "" then
-        Print("you can't bless that player with it, for example because of their level")
-        return
+    local taken, anyTaken = FromOthers(unit), false
+    local choices = { normal }
+    for _, blessing in ipairs(USEFUL[class] or {}) do
+        if blessing ~= normal then choices[#choices + 1] = blessing end
     end
-    return spell
+    for _, blessing in ipairs(choices) do
+        if taken[blessing] then
+            anyTaken = true
+        elseif Known(blessing) then
+            local spell = PallyPower:CanBuffBlessing(blessing, 0, unit)
+            if spell and spell ~= "" then return spell end
+        end
+    end
+    if anyTaken then
+        Print("that player already has every useful blessing you can give")
+    else
+        Print("you can't bless that player, for example because of their level")
+    end
+end
+
+-- In combat an addon can't look at who's under the mouse and pick a spell, but
+-- a macro set up before it can still choose between the mouse and the target.
+-- Kings first: it helps every class, and has no ranks too high for some players.
+local function CombatMacro()
+    if not (PallyPower and PallyPower.Spells and PallyPower.NormalBuffs) then return end
+    for _, blessing in ipairs({ KINGS, MIGHT, WISDOM }) do
+        local name = PallyPower.Spells[blessing]
+        if name and name ~= "" and Known(blessing) then
+            return "/cast [@mouseover,help,nodead][@target,help,nodead] " .. name
+        end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -266,19 +330,32 @@ local function CreateOverlay()
     end)
 end
 
--- For the "Bless target" key: the friendly player under the mouse, or else your target. A key binding's click has to reach a button that's
--- shown, so this one is, but tiny, see-through and off the screen.
+-- For the "Bless target" key: the friendly player under the mouse, or else your
+-- target. A key binding's click has to reach a button that's shown, so this one
+-- is, but tiny, see-through and off the screen. Between clicks it holds the
+-- macro for combat; a click out of combat puts the right spell in its place.
+local targetButton
+
+local function ReadyForCombat()
+    if not targetButton or InCombatLockdown() then return end
+    targetButton:SetAttribute("unit", nil)
+    targetButton:SetAttribute("spell", nil)
+    targetButton:SetAttribute("type", "macro")
+    targetButton:SetAttribute("macrotext", CombatMacro())
+end
+
 local function CreateTargetButton()
     local b = CreateFrame("Button", "PallyPowerBarsTarget", UIParent, "SecureActionButtonTemplate")
+    targetButton = b
     b:SetSize(1, 1)
     b:SetAlpha(0)
     b:EnableMouse(false)
     b:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", -100, -100)
     b:RegisterForClicks("AnyUp")
     b:SetAttribute("useOnKeyDown", false)
-    b:SetAttribute("type", "spell")
     b:SetScript("PreClick", function(self)
         if InCombatLockdown() then return end
+        self:SetAttribute("type", "spell")
         self:SetAttribute("unit", nil)
         self:SetAttribute("spell", nil)
         local unit = ChooseUnit(true)
@@ -288,12 +365,9 @@ local function CreateTargetButton()
             self:SetAttribute("spell", spell)
         end
     end)
-    b:SetScript("PostClick", function(self)
-        if InCombatLockdown() then return end
-        self:SetAttribute("unit", nil)
-        self:SetAttribute("spell", nil)
-    end)
+    b:SetScript("PostClick", ReadyForCombat)
     b:Show()
+    ReadyForCombat()
 end
 
 -- Over the display's frame, in screen positions rather than anchored to it
@@ -331,10 +405,16 @@ broker = LibStub("LibDataBroker-1.1"):NewDataObject(NAME, {
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_REGEN_DISABLED") -- comes just before the lockdown
+events:RegisterEvent("SPELLS_CHANGED")
 for _, event in ipairs({ "UNIT_AURA", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "UNIT_CONNECTION", "UNIT_FLAGS" }) do
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_REGEN_DISABLED" or event == "SPELLS_CHANGED" then
+        ReadyForCombat()
+        return
+    end
     if event ~= "PLAYER_LOGIN" and event ~= "PLAYER_REGEN_ENABLED" then
         -- Auras of others than the group don't matter
         if not (event == "UNIT_AURA" and unit and not (unit == "player" or unit:find("^party%d") or unit:find("^raid%d"))) then
@@ -351,6 +431,7 @@ events:SetScript("OnEvent", function(_, event, unit)
         C_Timer.NewTicker(5, UpdateText) -- for players coming into sight
         ApplyBars()
     else
+        ReadyForCombat()
         if pending then ApplyBars() end
         if overlay and overlay:IsShown() and not overlay:IsMouseOver() then overlay:Hide() end
     end

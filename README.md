@@ -5,6 +5,8 @@ A Titan Panel (LibDataBroker) plugin for [PallyPower](https://www.curseforge.com
 - **Text**: `PP (2/3)`. The first number is the fewest different blessings anyone in your group has (you too, a normal and a Greater one of a kind count once). The second is how many paladins are in the group, so how many each player could have. Players out of sight are left out.
 - **Left-click**: buffs the next player who needs a blessing, the same as PallyPower's **Auto Greater Blessing Key** (normal blessings while you don't know a Greater one yet). Out of combat only.
 - **Shift-left-click**: blesses your target. The **Bless mouseover or target** key (Options → Keybindings → PallyPowerBars) blesses the friendly player under your mouse, in the world or on a unit frame, or else your target. Both use the normal blessing PallyPower has assigned to their class, at the rank that fits their level. This works for any friendly player, also one outside your group, whom PallyPower itself can't see.
+  - If they already have that blessing from another paladin, they get the next useful one for their class: Kings, then Might or Wisdom.
+  - **In combat** the key still works, but always casts Kings (Might or Wisdom if you don't know Kings), because the game doesn't let addons pick a spell during combat. It replaces your own blessing on that player. Shift-left-click doesn't work in combat.
 - **Right-click**: a menu to hide or show PallyPower's bars, and to open its blessing assignments or options.
 - `/ppbars` hides or shows the bars too.
 
